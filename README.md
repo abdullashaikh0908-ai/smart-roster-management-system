@@ -307,4 +307,4 @@ smart-roster-system/
 
 **GitHub Repository:** https://github.com/abdullashaikh0908-ai/smart-roster-management-system
 
-**Developer:** [Your Full Name]
+**Developer:** Shaikh Abdulla Shaikh Sherfoddin
