@@ -1,13 +1,20 @@
+const dotenv = require('dotenv');
+dotenv.config();
 
-require('dotenv').config();
 const express = require('express');
 const path = require('path');
+
+console.log('[STARTUP] Loading SQLite');
 const Database = require('better-sqlite3');
+console.log('[STARTUP] SQLite loaded');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'roster.db');
+
+console.log('[STARTUP] Opening database:', DB_PATH);
 const db = new Database(DB_PATH);
+console.log('[STARTUP] Database opened');
 
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -337,7 +344,6 @@ const createConfig = {
   rules: ['brand_id,process_id,operation,min_staff,work_sundays,work_holidays', 'rules']
 };
 
-// FIX: This route must be before /api/:kind
 app.post('/api/generate', (req, res) => {
   try {
     res.json(generate(req.body.month));
@@ -517,8 +523,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
+console.log('[STARTUP] Initialising database');
 initDb();
+console.log('[STARTUP] Database initialised');
 
-app.listen(PORT, () =>
-  console.log(`Smart Roster Management System running at http://localhost:${PORT}`)
+app.listen(PORT, '0.0.0.0', () =>
+  console.log(`[STARTUP] Smart Roster Management System listening on port ${PORT}`)
 );
