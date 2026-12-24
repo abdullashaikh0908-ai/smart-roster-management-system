@@ -1,97 +1,310 @@
 # Smart Roster Management System
 
-A browser-based roster planning application for multi-brand operations teams. It manages employees, pods, brands, processes, resource allocations, working calendars, leave, public holidays, monthly roster generation, coverage validation, manual edits and CSV export.
+A web-based roster management application designed to help managers plan monthly employee schedules across multiple brands, processes and pods.
 
-## Technology
+The system generates monthly rosters, checks staffing coverage, identifies scheduling conflicts, supports manual reassignment and prevents publishing while critical coverage gaps remain.
 
-- **Backend:** Node.js 20+ and Express.js
-- **Database:** SQLite using `better-sqlite3`
-- **Frontend:** HTML, CSS and vanilla JavaScript
-- **API:** JSON REST endpoints under `/api`
+## 1. Technology Stack
 
-## Run locally (Windows PowerShell)
+- **Backend:** Node.js, Express.js
+- **Database:** SQLite with better-sqlite3
+- **Frontend:** HTML, CSS, Vanilla JavaScript
+- **API:** REST API using JSON
+- **Runtime:** Node.js 20+
 
-1. Install Node.js 20 or newer.
-2. Extract this project and open its folder in VS Code.
-3. Open Terminal → New Terminal.
-4. Install dependencies:
+## 2. Features
+
+- Dashboard showing employees, brands, processes, pods and allocation information.
+- Employee management, including employee details, roles, pods and weekly offs.
+- Brand and process management.
+- Employee-to-brand/process allocations.
+- Configurable minimum daily staffing requirements.
+- Sunday and public-holiday operating rules.
+- Leave, absence and public-holiday management.
+- Monthly roster generation.
+- Automated coverage and conflict validation.
+- Manual roster reassignment.
+- Revalidation after roster changes.
+- Publishing protection when critical coverage gaps exist.
+- CSV roster export.
+
+## 3. Sample Data
+
+The application starts with fictional sample data:
+
+| Data | Quantity |
+|---|---:|
+| Employees | 36 |
+| Pods | 5 |
+| Brands | 10 |
+| Processes | 5 |
+| Employee allocations | 28 |
+
+The sample dataset includes single-resource brands, multi-employee brands and overlapping process allocations.
+
+All sample data is fictional and is intended for demonstrating roster planning and validation.
+
+## 4. Installation and Setup
+
+### Prerequisites
+
+- Node.js 20 or later
+- npm
+- Visual Studio Code (recommended)
+
+### Run locally on Windows PowerShell
+
+1. Open the project folder in Visual Studio Code.
+2. Open the terminal.
+3. Install dependencies:
 
    ```powershell
    npm install
    ```
 
-5. Create your local environment file:
+4. Create the environment file:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-6. Start the application:
+5. Start the application:
 
    ```powershell
    npm start
    ```
 
-7. Open **http://localhost:5000** in your browser.
+6. Open the application in your browser:
 
-The SQLite database (`roster.db`) and sample dataset are created automatically on first start. Do not commit the database file; it is excluded in `.gitignore`.
+   `http://localhost:5000`
 
-For development with automatic server restarts, use `npm run dev`.
+The SQLite database (`roster.db`) and initial sample data are created automatically when the application starts for the first time.
 
-## Sample dataset
+To run in development mode, use:
 
-The initial database seeds 36 fictional employees across five pods, ten D2C brands, and five operational processes. Eight brands use a single dedicated employee across their configured processes; two brands demonstrate multi-person process ownership and an overlapping process assignment. The remaining team members are available in the employee directory and can be allocated through the interface.
+```powershell
+npm run dev
+```
 
-## Main features
+The local database is excluded from Git so that each installation can create its own sample database.
 
-- Dashboard with team, brand, process, pod and allocation counts.
-- Create, edit and delete employees, brands, processes, pods, allocations and working rules.
-- Configure minimum daily staffing separately for each brand/process pair.
-- Configure Sunday and public-holiday operation independently for each process.
-- Record approved or pending leave, comp-offs and public holidays.
-- Generate a monthly roster using assigned resources, active status, approved absences, operating calendars and preferred weekly-off days.
-- Validate coverage gaps and flag employees with multiple same-day assignments.
-- Manually reassign a shift and revalidate the roster.
-- Publish only when no critical coverage gaps remain.
-- Export roster assignments to CSV.
+## 5. System Architecture
 
-## Scheduling approach and constraints
+The application uses three main layers:
 
-The generator is a deterministic heuristic, not a mathematical optimisation solver. It processes each date, sorts required brand/process slots by the number of assigned resources (scarcer slots first), excludes employees already allocated on that date and excludes employees with approved absences. It then prioritises candidates whose preferred weekly off does not fall on that date. If insufficient eligible staff exist, it leaves the slot uncovered; the validator reports the exact date, brand, process and staffing shortfall.
+- **Frontend:** A single-page interface built with HTML, CSS and Vanilla JavaScript.
+- **Backend:** An Express REST API that handles application logic, roster generation and validation.
+- **Database:** SQLite stores employees, pods, brands, processes, allocations, rules, absences, holidays and roster data.
 
-Mandatory constraints currently enforced by generation are active employee status, an explicit employee-brand-process allocation, approved absence dates, one scheduled responsibility per employee per day, and the configured process operating calendar. Preferred weekly offs are treated as a soft preference. The system deliberately reports uncovered required slots instead of silently assigning an unavailable employee.
+### Data Model
 
-**Important scope note:** shift duration, time-of-day overlap, employee working-hour limits, comp-off accrual rules, approval roles, authentication and automated optimisation are not implemented in this starter assessment build. Same-day multiple assignments are flagged as warnings by validation. A production deployment should add authentication/authorisation, audit logs, stronger scheduling constraints, backups and automated tests.
+- Employees belong to pods.
+- Brands and processes are stored as separate entities.
+- Assignments connect employees to specific brand/process combinations.
+- Rules define the operating calendar and minimum staffing requirements for each brand/process combination.
+- Absences and holidays are stored separately from operating rules.
 
-## REST API overview
+This structure supports multiple employees working across different brands and processes while keeping employee availability separate from client operating requirements.
+
+## 6. Roster Generation Approach
+
+The application uses a deterministic greedy scheduling heuristic.
+
+The generation process works as follows:
+
+1. Read the selected month and identify the dates requiring coverage.
+2. Evaluate the operating calendar for each brand/process requirement.
+3. Apply Sunday and public-holiday rules.
+4. Identify eligible employees allocated to the relevant brand/process.
+5. Exclude inactive employees, employees on approved absence and employees already assigned another responsibility that day.
+6. Schedule the scarcest resource pools first.
+7. Leave a requirement uncovered if the available employee pool cannot meet the minimum staffing level.
+8. Run validation to identify critical coverage gaps and scheduling warnings.
+
+Preferred weekly offs are treated as a soft preference rather than a guaranteed weekly-off quota.
+
+The algorithm prioritises understandable and predictable scheduling. It is not a mathematical optimisation algorithm and does not guarantee a globally optimal roster.
+
+## 7. Assessment Questions and Design Decisions
+
+### 1. How are employees, brands, processes, pods and their relationships modelled?
+
+Employees, pods, brands and processes are stored as separate entities.
+
+Employees belong to pods. Brands and processes are independent reference entities. The assignments table connects employees to specific brand/process combinations.
+
+Rules connect each brand/process combination to its operating calendar and minimum staffing requirement.
+
+This relational structure makes it possible to support employees working across multiple brands and processes.
+
+### 2. How does the roster generator determine whether scheduling constraints are satisfied?
+
+The generator identifies active requirements for each date and schedules eligible employees against them.
+
+Employees must be active, allocated to the required brand/process, available and not already scheduled for another responsibility that day.
+
+A separate validation process compares the number of scheduled employees with the minimum staffing requirement for every active date and process.
+
+Any shortage is reported as a critical coverage gap.
+
+### 3. How are single-resource and multi-employee brands handled?
+
+Both types use the same employee-to-brand/process assignment model.
+
+A single-resource brand can have one employee allocated to its processes.
+
+A multi-employee brand can have different employees allocated to different processes, including overlapping process allocations.
+
+The generator uses the available eligible employees and reports a coverage gap when the required staffing level cannot be achieved.
+
+### 4. What happens if the only employee for a brand is unavailable on a required day?
+
+An employee with an approved absence is excluded from the eligible scheduling pool.
+
+If no alternative allocated employee is available, the required slot remains uncovered.
+
+The validator reports the gap with its date, brand and process.
+
+A manager can allocate a backup employee and regenerate the roster or manually update the roster.
+
+### 5. How are conflicting requirements or insufficient staffing handled?
+
+The generator avoids silently violating approved leave or assigning an employee to multiple responsibilities on the same day.
+
+If staffing is insufficient, the requirement remains uncovered and the validator reports the shortage.
+
+Same-day multiple responsibilities are also flagged as warnings for review, including situations introduced through manual roster changes.
+
+The system does not hide staffing problems by making invalid assignments.
+
+### 6. What is automated and what remains under human control?
+
+**Automated:**
+
+- Operating-calendar evaluation.
+- Eligible employee selection.
+- Monthly roster generation.
+- Staffing coverage validation.
+- Conflict and workload warning detection.
+
+**Human-controlled:**
+
+- Employee and resource allocation management.
+- Leave and absence status management.
+- Manual roster reassignment.
+- Reviewing validation results.
+- Publishing the roster.
+
+Publishing is blocked while critical coverage gaps remain so that managers can review and resolve them first.
+
+### 7. What would change if the company doubled its employees and brands?
+
+I would improve the system by:
+
+- Adding database indexes and query profiling.
+- Moving from SQLite to PostgreSQL.
+- Introducing a dedicated scheduling and constraint-optimisation service.
+- Adding role-based access control and audit trails.
+- Running roster generation asynchronously for larger planning periods.
+
+For more complex scheduling requirements, a constraint solver such as Google OR-Tools would be a suitable next step.
+
+### 8. What would be improved with one additional week?
+
+I would prioritise:
+
+1. Automated unit and integration tests for scheduling edge cases.
+2. Shift-duration and working-hour constraints.
+3. Rest-period validation.
+4. Backup employee recommendations.
+5. A more complete leave and approval workflow.
+6. A more advanced scheduling optimisation engine.
+
+These improvements would make the application more suitable for larger operational teams and more complex scheduling rules.
+
+## 8. Assumptions and Limitations
+
+- One roster assignment represents one employee's responsibility for one brand/process on one calendar day.
+- Time-of-day shifts and overlapping shift durations are outside the current model.
+- Preferred weekly off is a soft preference, not a guaranteed weekly-off quota.
+- Public holidays are configured centrally by the manager.
+- Only absences with `Approved` status affect roster generation.
+- A process is active every day unless its Sunday or public-holiday rule disables that day.
+- Authentication, authorisation, audit logging, notification delivery and multi-tenant isolation are future production requirements.
+- The current greedy algorithm is not guaranteed to find a globally optimal schedule.
+
+The application prioritises transparent scheduling decisions and clear identification of staffing gaps over silently generating an invalid roster.
+
+## 9. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/overview` | Dashboard totals |
-| GET | `/api/data` | Load management data |
+| GET | `/api/overview` | Dashboard information |
+| GET | `/api/data` | Retrieve application data |
 | POST | `/api/:kind` | Create a record |
-| PUT / DELETE | `/api/:kind/:id` | Update or delete a record |
-| POST | `/api/generate` | Generate a roster for `{ "month": "YYYY-MM" }` |
-| GET | `/api/roster/:month` | Retrieve monthly assignments |
-| GET | `/api/validate/:month` | Validate coverage and workload |
-| PATCH | `/api/shift/:id` | Edit shift employee/status |
-| POST | `/api/publish/:month` | Publish if critical gaps are zero |
-| GET | `/api/export/:month` | Download CSV |
+| PUT | `/api/:kind/:id` | Update a record |
+| DELETE | `/api/:kind/:id` | Delete a record |
+| POST | `/api/generate` | Generate a monthly roster |
+| GET | `/api/roster/:month` | Retrieve a monthly roster |
+| GET | `/api/validate/:month` | Validate roster coverage |
+| PATCH | `/api/shift/:id` | Update a roster assignment |
+| POST | `/api/publish/:month` | Publish a validated roster |
+| GET | `/api/export/:month` | Export roster data |
 
-Supported `kind` values: `employees`, `brands`, `processes`, `pods`, `assignments`, `rules`, `absences`, `holidays`.
+The generation endpoint accepts a month in `YYYY-MM` format:
 
-## Assessment approach note
+```json
+{
+  "month": "2026-12"
+}
+```
 
-See [APPROACH.md](APPROACH.md) for the system model, scheduling decisions, trade-offs and answers to the eight questions in the assessment brief.
+Supported resource kinds include employees, brands, processes, pods, assignments, rules, absences and holidays.
 
-## Deployment
+## 10. Deployment Notes
 
-The app can run on a Node.js hosting service that supports persistent disk storage. Set `PORT` through the hosting environment. **SQLite requires persistent storage**: configure `DB_PATH` to a persistent mounted directory, or use a managed database for ephemeral/container-based hosting. Do not deploy with a temporary filesystem if you need data to survive restarts.
+The application can be deployed to a Node.js hosting provider that supports persistent storage.
 
-## Before submission
+Configure the following as required:
 
-- Run the application locally and test every module.
-- Generate a roster for a month that includes a Sunday and add a test public holiday/absence.
-- Verify that gaps are shown and publishing is blocked when critical gaps exist.
-- Add your own deployment URL and LinkedIn URL to your submission email.
-- Push the source code (not `node_modules`, `.env` or `roster.db`) to GitHub.
+- `PORT` for the application port.
+- `DB_PATH` for the SQLite database location.
+
+The database must be stored on persistent storage so that application data survives restarts and redeployments.
+
+For production deployment, a managed database such as PostgreSQL would be preferable.
+
+## 11. Project Structure
+
+```text
+smart-roster-system/
+│
+├── server.js
+├── package.json
+├── package-lock.json
+├── .env.example
+├── .gitignore
+├── README.md
+├── APPROACH.md
+│
+└── static/
+    ├── index.html
+    ├── app.js
+    └── style.css
+```
+
+## 12. Before Submission
+
+- Verify employee, brand and process data.
+- Test roster generation for the selected month.
+- Review validation results and resolve critical coverage gaps.
+- Confirm that publishing is blocked when critical gaps remain.
+- Test manual reassignment and revalidation.
+- Verify CSV export.
+- Add the deployed application URL and LinkedIn profile to the submission email.
+
+---
+
+**GitHub Repository:** https://github.com/abdullashaikh0908-ai/smart-roster-management-system
+
+**Developer:** [Your Full Name]
